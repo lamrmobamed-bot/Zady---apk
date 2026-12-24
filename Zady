@@ -1,0 +1,27 @@
+name: APK
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: unzip -o zady-android*.zip -d app
+      - run: |
+          cd app
+          npm install
+          npx cap add android
+          mkdir -p android/app/src/main/res/raw
+          cp ../*.mp3 android/app/src/main/res/raw/ 2>/dev/null || true
+          M=android/app/src/main/AndroidManifest.xml
+          for P in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION USE_EXACT_ALARM POST_NOTIFICATIONS; do
+            sed -i "s#</manifest>#<uses-permission android:name=\"android.permission.$P\" /></manifest>#" $M
+          done
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zady-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
